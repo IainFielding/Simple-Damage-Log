@@ -6,6 +6,7 @@
       "damage": "Took {amount} damage",
       "healing": "Healed {amount}",
       "withTypes": "{text} ({types})",
+      "partMods": "{part} ({mods})",
       "tempmax": {
         "damage": "Lost {amount} maximum HP",
         "healing": "Gained {amount} maximum HP"

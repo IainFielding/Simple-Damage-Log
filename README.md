@@ -1,5 +1,5 @@
-![](https://img.shields.io/badge/Foundry-v14.368-informational)
-![](https://img.shields.io/badge/D&D-v6.0.5-informational)
+![](https://img.shields.io/badge/Foundry-v14.371-informational)
+![](https://img.shields.io/badge/D&D-v6.1.2-informational)
 [![Ko-fi](https://img.shields.io/badge/Ko--fi-sogrom?logo=ko-fi&logoColor=white)](https://ko-fi.com/sogrom)<br>
 
 # Simple Damage Log
@@ -15,7 +15,7 @@ the attack it came from. Right-click the entry to undo it, or redo it.
 
 | | |
 | --- | --- |
-| Foundry VTT | v14 (verified 14.368) |
+| Foundry VTT | v14 (verified 14.371) |
 | Game system | D&D 5e **6.0.0** or later in the 6.x line |
 
 No libWrapper or other library is needed.
