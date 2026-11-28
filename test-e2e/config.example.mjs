@@ -31,8 +31,8 @@ export const MODULE_SOURCE = "H:/Code/FoundryModules/Simple-Damage-Log";
 
 /** The system the test world runs, and the version this harness was written against. */
 export const SYSTEM = "dnd5e";
-export const SYSTEM_VERSION = "6.0.5";
-export const CORE_VERSION = "14.368";
+export const SYSTEM_VERSION = "6.1.2";
+export const CORE_VERSION = "14.371";
 
 /** The test world. `id` doubles as the directory name under `Data/worlds`. */
 export const WORLDS = {
