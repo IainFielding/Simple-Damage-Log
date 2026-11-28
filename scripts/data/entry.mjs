@@ -47,7 +47,11 @@ export function readEntry(message) {
 }
 
 /**
- * The flavour line: "Took 12 damage", or with types "Took 12 damage (8 slashing, 4 fire)".
+ * The flavour line: "Took 12 damage", or with types
+ * "Took 12 damage (8 slashing, 4 fire (resisted), 0 poison (immune))".
+ *
+ * It is all a player on limited info sees, so it carries the modifiers too. A part that came to
+ * nothing is listed only when a modifier explains why (an immunity, a threshold).
  *
  * @param {object} entry
  * @param {object} args
@@ -57,9 +61,13 @@ export function readEntry(message) {
  * @returns {string}  Plain text; the caller escapes it.
  */
 export function flavorText(entry, { showTypes, t, typeLabel }) {
-  const parts = shownParts(entry, showTypes).filter(p => p.value);
+  const parts = shownParts(entry, showTypes).filter(p => p.value || p.mods?.length);
   // The label as the system gives it: lowercasing is wrong in languages that capitalise nouns.
-  const types = parts.map(p => `${p.value} ${typeLabel(p.type)}`).join(", ");
+  const types = parts.map(p => {
+    const part = `${p.value} ${typeLabel(p.type)}`;
+    const mods = (p.mods ?? []).map(m => t(`mod.${m}`)).join(", ");
+    return mods ? t("flavor.partMods", { part, mods }) : part;
+  }).join(", ");
   const onlyTempmax = entry.changes.every(c => c.id === "tempmax");
   const key = onlyTempmax ? `flavor.tempmax.${entry.kind}` : `flavor.${entry.kind}`;
   const text = t(key, { amount: entry.total });

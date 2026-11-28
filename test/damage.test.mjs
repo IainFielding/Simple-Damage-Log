@@ -53,6 +53,21 @@ describe("flavorText", () => {
     expect(flavorText(e, { showTypes: false, t, typeLabel })).toBe('flavor.damage{"amount":12}');
   });
 
+  it("names resistances and immunities, keeping a part an immunity zeroed", () => {
+    const e = entry([{ id: "hp", diff: -6 }], {
+      parts: [
+        { type: "slashing", value: 4, mods: [] },
+        { type: "fire", value: 2, mods: ["resistance"] },
+        { type: "poison", value: 0, mods: ["immunity"] },
+        { type: "cold", value: 0, mods: [] }
+      ]
+    });
+    const pm = (part, mods) => `flavor.partMods${JSON.stringify({ part, mods })}`;
+    const types = ["4 SLASHING", pm("2 FIRE", "mod.resistance"), pm("0 POISON", "mod.immunity")].join(", ");
+    expect(flavorText(e, { showTypes: true, t, typeLabel }))
+      .toBe(`flavor.withTypes${JSON.stringify({ text: 'flavor.damage{"amount":6}', types })}`);
+  });
+
   it("doesn't repeat healing's type", () => {
     const e = entry([{ id: "hp", diff: 4 }], { parts: [{ type: "healing", value: 4, mods: [] }] });
     expect(flavorText(e, { showTypes: true, t, typeLabel })).toBe('flavor.healing{"amount":4}');
