@@ -16,29 +16,41 @@ export function actorOf(entry) {
   }
 }
 
+/** A permission test against an actor that may have been deleted. */
+export const permissionTest = actor => (user, level) => !!actor?.testUserPermission(user, level);
+
 /**
- * A message's entry, if it is genuine: posted by someone who could have made the change (see
- * isTrustedAuthor). A forged one is treated as an ordinary chat message everywhere.
+ * A message's entry and its actor, if the entry is genuine: posted by someone who could have made
+ * the change (see isTrustedAuthor). A forged one is treated as an ordinary chat message everywhere.
+ * @param {ChatMessage|null} message
+ * @returns {{entry: object, actor: Actor|null, hasPermission: Function}|null}
+ */
+export function trustedView(message) {
+  const entry = readEntry(message);
+  if ( !entry ) return null;
+  const actor = actorOf(entry);
+  const hasPermission = permissionTest(actor);
+  return isTrustedAuthor(message.author ?? null, hasPermission) ? { entry, actor, hasPermission } : null;
+}
+
+/**
+ * A message's entry, if it is genuine (see {@link trustedView}).
  * @param {ChatMessage|null} message
  * @returns {object|null}
  */
 export function trustedEntry(message) {
-  const entry = readEntry(message);
-  if ( !entry ) return null;
-  const actor = actorOf(entry);
-  return isTrustedAuthor(message.author ?? null, (user, level) => !!actor?.testUserPermission(user, level)) ? entry : null;
+  return trustedView(message)?.entry ?? null;
 }
 
 /** Whether the current user may undo or redo this message's entry. */
 export function userCanRevert(message) {
   const entry = readEntry(message);
   if ( !entry ) return false;
-  const actor = actorOf(entry);
   return canRevert({
     user: game.user,
     author: message.author ?? null,
     settings: settingsSnapshot(),
-    hasPermission: (user, level) => !!actor?.testUserPermission(user, level)
+    hasPermission: permissionTest(actorOf(entry))
   });
 }
 
@@ -139,15 +151,15 @@ function entryMarked(message, reverted) {
 
 /** Put an entry's whisper list back to what the settings give it, and forget any Reveal/Conceal. */
 export async function resetVisibility(message) {
-  const entry = trustedEntry(message);
-  if ( !entry || !game.user.isGM ) return;
-  const actor = actorOf(entry);
+  const view = game.user.isGM ? trustedView(message) : null;
+  if ( !view ) return;
+  const { entry, hasPermission } = view;
   const whisper = whisperFor({
     kind: entry.kind,
     hiddenToken: !!entry.hidden,
     users: game.users.contents,
     settings: settingsSnapshot(),
-    hasPermission: (user, level) => !!actor?.testUserPermission(user, level)
+    hasPermission
   });
   await message.update({ whisper, [`flags.${MODULE_ID}.public`]: _del });
 }

@@ -20,8 +20,7 @@ export const RELEASE_FILES = Object.freeze([
   "LICENSE",
   "scripts",
   "styles",
-  "lang",
-  "templates"
+  "lang"
 ]);
 
 if ( process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1] ) {

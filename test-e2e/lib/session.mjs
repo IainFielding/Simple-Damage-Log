@@ -89,7 +89,8 @@ export class Session {
       ]
     });
 
-    const context = await browser.newContext({ viewport, deviceScaleFactor });
+    // The harness server uses the install's self-signed certificate.
+    const context = await browser.newContext({ viewport, deviceScaleFactor, ignoreHTTPSErrors: true });
     const page = await context.newPage();
     const session = new Session(browser, context, page, user);
 
@@ -153,7 +154,8 @@ export class Session {
   async join() {
     await this.page.goto(`${BASE_URL}/join`, { waitUntil: "domcontentloaded" });
 
-    const select = this.page.locator("select[name=userid]");
+    // Foundry 14.371 renamed the select from "userid" to "userId".
+    const select = this.page.locator("select[name=userId], select[name=userid]");
     const username = this.page.locator("input[name=username]");
     await Promise.race([
       select.waitFor({ timeout: 30_000 }),
