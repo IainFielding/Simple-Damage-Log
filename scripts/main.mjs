@@ -1,7 +1,7 @@
 /**
  * Entry point — module.json points Foundry here.
  *
- *   init   settings, the API, the table template, and every hook but two
+ *   init   settings, the API, and every hook but two
  *   ready  dnd5e.preApplyDamage and dnd5e.rollHitDieV2 (see capture.mjs for why they wait), then
  *          `simpleDamageLog.ready`
  *
@@ -13,7 +13,7 @@ import { api, registerApi } from "./api.mjs";
 import { onCalculateDamage, onPreApplyDamage, onRollHitDie } from "./capture.mjs";
 import { onGetChatMessageContextOptions } from "./context-menu.mjs";
 import { onPreUpdateActor, onUpdateActor as postDraftedEntry } from "./logger.mjs";
-import { onDnd5eRenderChatMessage, onRenderChatMessage, preloadTemplates } from "./render.mjs";
+import { onDnd5eRenderChatMessage, onRenderChatMessage } from "./render.mjs";
 import { onRenderSettingsConfig, registerSettings } from "./settings.mjs";
 import { onPreUpdateChatMessage, onUpdateActor as markReverted, onUpdateChatMessage } from "./sync.mjs";
 
@@ -28,7 +28,6 @@ Hooks.once("init", () => {
 
   registerSettings();
   registerApi();
-  preloadTemplates();
 
   Hooks.on("renderSettingsConfig", onRenderSettingsConfig);
   Hooks.on("dnd5e.calculateDamage", onCalculateDamage);

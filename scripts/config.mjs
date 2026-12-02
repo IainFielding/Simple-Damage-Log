@@ -78,12 +78,8 @@ export const CSS = Object.freeze({
 /*  Helpers                                     */
 /* -------------------------------------------- */
 
-/**
- * Read a setting, returning the default rather than throwing when it is not registered yet.
- * @param {string} key  A value from {@link SETTINGS}.
- * @returns {*}
- */
-export function setting(key) {
+/** Read a setting from Foundry, returning the default rather than throwing when it is not registered yet. */
+function readSetting(key) {
   try {
     return game.settings.get(MODULE_ID, key);
   } catch {
@@ -91,9 +87,50 @@ export function setting(key) {
   }
 }
 
-/** Every setting the pure logic needs, read once. */
+/**
+ * The cached snapshot, or null when it must be read again.
+ *
+ * `game.settings.get` is not cheap: a world setting is a linear search of every world setting
+ * (hundreds, with many modules installed) and a client setting builds a new Setting document. The
+ * log reads all of ours on every entry render, so they are read once and kept until one changes.
+ */
+let cachedSnapshot = null;
+
+/** Whether every setting is registered, so a snapshot holds real values and may be cached. */
+let cacheable = false;
+
+/**
+ * Forget the cached snapshot. Every setting's `onChange` calls this (see settings.mjs), on every
+ * client, before anything re-renders.
+ */
+export function invalidateSettings() {
+  cachedSnapshot = null;
+}
+
+/** Called once every setting is registered: from here on snapshots are cached. */
+export function enableSettingsCache() {
+  cacheable = true;
+  cachedSnapshot = null;
+}
+
+/**
+ * Every setting the pure logic needs. Frozen: callers share one object.
+ * @returns {Readonly<Record<string, *>>}
+ */
 export function settingsSnapshot() {
-  return Object.fromEntries(Object.values(SETTINGS).map(key => [key, setting(key)]));
+  if ( cachedSnapshot ) return cachedSnapshot;
+  const snapshot = Object.freeze(Object.fromEntries(Object.values(SETTINGS).map(key => [key, readSetting(key)])));
+  if ( cacheable ) cachedSnapshot = snapshot;
+  return snapshot;
+}
+
+/**
+ * Read a setting, returning the default rather than throwing when it is not registered yet.
+ * @param {string} key  A value from {@link SETTINGS}.
+ * @returns {*}
+ */
+export function setting(key) {
+  return cacheable ? settingsSnapshot()[key] : readSetting(key);
 }
 
 /**
@@ -105,15 +142,6 @@ export function settingsSnapshot() {
 export function t(key, data) {
   const full = `${MODULE_ID}.${key}`;
   return data ? game.i18n.format(full, data) : game.i18n.localize(full);
-}
-
-/**
- * Full path of one of this module's templates.
- * @param {string} rel  Path below `templates/`, including the extension.
- * @returns {string}
- */
-export function tpl(rel) {
-  return `modules/${MODULE_ID}/templates/${rel}`;
 }
 
 /** Debug log, silent unless this client switched debug logging on. */

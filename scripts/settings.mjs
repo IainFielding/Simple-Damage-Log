@@ -2,7 +2,7 @@
  * Settings, and the way the settings form greys out the ones that don't apply.
  */
 
-import { DEFAULTS, MODULE_ID, OWNERSHIP, SETTINGS } from "./config.mjs";
+import { DEFAULTS, MODULE_ID, OWNERSHIP, SETTINGS, enableSettingsCache, invalidateSettings } from "./config.mjs";
 import { rerenderEntries } from "./render.mjs";
 
 /** World settings, in the order the form lists them. */
@@ -53,7 +53,8 @@ export function registerSettings() {
       config.choices = Object.fromEntries(Object.entries(OWNERSHIP)
         .map(([name, level]) => [level, `${MODULE_ID}.settings.minPlayerPermission.${name.toLowerCase()}`]));
     }
-    if ( RERENDER.has(key) ) config.onChange = () => rerenderEntries();
+    // Runs on every client. The cache must be dropped before the re-render reads it.
+    config.onChange = RERENDER.has(key) ? () => { invalidateSettings(); rerenderEntries(); } : invalidateSettings;
     game.settings.register(MODULE_ID, key, config);
   }
 
@@ -63,8 +64,15 @@ export function registerSettings() {
     scope: "client",
     config: true,
     type: Boolean,
-    default: DEFAULTS[SETTINGS.debug]
+    default: DEFAULTS[SETTINGS.debug],
+    onChange: invalidateSettings
   });
+
+  // Deleting a world setting's document puts it back to its default without calling onChange.
+  Hooks.on("deleteSetting", doc => {
+    if ( doc?.key?.startsWith(`${MODULE_ID}.`) ) invalidateSettings();
+  });
+  enableSettingsCache();
 }
 
 /** Hooked on `renderSettingsConfig`: grey out settings whose parent is off, live as the GM ticks. */
