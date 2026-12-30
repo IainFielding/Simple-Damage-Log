@@ -7,7 +7,8 @@
  *
  *   { multiplier: 0.5, threshold?: true, type: {resistance: true}, all: {modification: true} }
  *
- * `type` holds effects specific to the damage type, `all` those from "all damage" traits.
+ * `type` holds effects specific to the damage type, `all` those from "all damage" traits, and `special`
+ * those matched on something other than the type, keyed by trait: `{falling: {resistance: true}}`.
  */
 
 /** Modifiers worth telling the table about, in the order they're listed. */
@@ -31,7 +32,7 @@ export function summariseDamage(damages) {
   for ( const d of damages ?? [] ) {
     const active = d?.active ?? {};
     const mods = new Set();
-    for ( const scope of [active.type, active.all] ) {
+    for ( const scope of [active.type, active.all, ...Object.values(active.special ?? {})] ) {
       for ( const [mod, on] of Object.entries(scope ?? {}) ) if ( on ) mods.add(mod);
     }
     if ( active.threshold ) {

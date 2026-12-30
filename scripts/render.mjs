@@ -134,7 +134,7 @@ function buildTable(entry, settings) {
     for ( const p of parts ) {
       const li = el("li");
       li.append(el("span", "sdl-part-value", p.value), ` ${damageTypeLabel(p.type)}`);
-      const mods = p.mods.map(m => t(`mod.${m}`)).join(", ");
+      const mods = (p.mods ?? []).map(m => t(`mod.${m}`)).join(", ");
       if ( mods ) li.append(" ", el("span", "sdl-mods", `(${mods})`));
       list.append(li);
     }

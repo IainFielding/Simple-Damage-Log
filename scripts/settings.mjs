@@ -28,6 +28,9 @@ const RERENDER = new Set([
   SETTINGS.showDamageTypes
 ]);
 
+/** How long to gather setting changes before re-rendering, in ms. */
+const RERENDER_DELAY_MS = 100;
+
 /**
  * Which settings depend on which: a setting is greyed out unless every one it lists is ticked.
  * Player undo, permission and limited info mean nothing unless players can view the log at all.
@@ -36,10 +39,14 @@ const DEPENDS_ON = {
   [SETTINGS.minPlayerPermission]: [SETTINGS.allowPlayerView],
   [SETTINGS.allowPlayerUndo]: [SETTINGS.allowPlayerView],
   [SETTINGS.showLimitedInfo]: [SETTINGS.allowPlayerView],
-  [SETTINGS.hideHealingInLimitedInfo]: [SETTINGS.allowPlayerView, SETTINGS.showLimitedInfo]
+  [SETTINGS.hideHealingInLimitedInfo]: [SETTINGS.allowPlayerView, SETTINGS.showLimitedInfo],
+  [SETTINGS.hideUnknownNames]: [SETTINGS.allowPlayerView, SETTINGS.showLimitedInfo]
 };
 
 export function registerSettings() {
+  // The settings form saves one setting at a time, each firing onChange on every client. Each re-render
+  // covers every entry on screen, so a form that changes several does it once, at the end.
+  const rerender = foundry.utils.debounce(rerenderEntries, RERENDER_DELAY_MS);
   for ( const [key, type] of WORLD ) {
     const config = {
       name: `${MODULE_ID}.settings.${key}.name`,
@@ -54,7 +61,7 @@ export function registerSettings() {
         .map(([name, level]) => [level, `${MODULE_ID}.settings.minPlayerPermission.${name.toLowerCase()}`]));
     }
     // Runs on every client. The cache must be dropped before the re-render reads it.
-    config.onChange = RERENDER.has(key) ? () => { invalidateSettings(); rerenderEntries(); } : invalidateSettings;
+    config.onChange = RERENDER.has(key) ? () => { invalidateSettings(); rerender(); } : invalidateSettings;
     game.settings.register(MODULE_ID, key, config);
   }
 

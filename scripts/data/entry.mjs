@@ -16,6 +16,7 @@
 
 import { FLAG_SCHEMA, MODULE_ID } from "../config.mjs";
 import { classify } from "./changes.mjs";
+import { trackedById } from "./tracked.mjs";
 
 /**
  * @param {object} args
@@ -36,14 +37,18 @@ export function buildEntry({ actorUuid, tokenUuid = null, changes, hidden = fals
   return entry;
 }
 
+/** Whether a stored change has the shape diffChanges writes. */
+const isChange = c => !!trackedById(c?.id) && Number.isFinite(c.diff);
+
 /**
- * This module's entry on a chat message, or null if the message isn't one.
+ * This module's entry on a chat message, or null if the message isn't one. Any player can write these
+ * flags, so one whose changes aren't in the shape this module writes isn't an entry either.
  * @param {{flags?: object}|null} message
  * @returns {object|null}
  */
 export function readEntry(message) {
   const entry = message?.flags?.[MODULE_ID];
-  return (entry && Array.isArray(entry.changes)) ? entry : null;
+  return (Array.isArray(entry?.changes) && entry.changes.every(isChange)) ? entry : null;
 }
 
 /**
@@ -83,5 +88,6 @@ export function flavorText(entry, { showTypes, t, typeLabel }) {
  */
 export function shownParts(entry, showTypes) {
   if ( !showTypes || (entry.kind !== "damage") ) return [];
-  return entry.damage?.parts?.filter(p => p.type) ?? [];
+  const parts = entry.damage?.parts;
+  return Array.isArray(parts) ? parts.filter(p => p?.type) : [];
 }

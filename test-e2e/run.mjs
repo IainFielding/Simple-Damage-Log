@@ -48,22 +48,25 @@ try {
 
   failed += report(await gm.inWorld("harness.mjs", "all"), only);
 
+  // The players' browsers load while the second client is checked; they don't act until their turn.
+  const joining = (!only || only.includes("playerSuite"))
+    ? Promise.all(PLAYERS.map(async p => players.push(await Session.open({ user: p.name })))) : Promise.resolve();
+  joining.catch(() => {}); // reported where it is awaited, below
+
   if ( !only || only.includes("secondClientSuite") ) {
-    const second = await Session.open();
-    console.log(`
-joined a second client as ${second.userName}`);
+    const second = await gm.secondTab();
+    console.log(`\njoined a second client as ${second.userName}`);
     try {
       failed += report(await gm.inWorld("harness.mjs", "secondClientSuite"), only);
     } finally {
-      await second.close().catch(() => {});
+      await second.page.close().catch(() => {});
     }
   }
 
-  if ( !only || only.includes("playerSuite") ) {
+  await joining;
+  if ( players.length ) {
     await gm.inWorld("harness.mjs", "preparePlayer");
-    for ( const player of PLAYERS ) {
-      const session = await Session.open({ user: player.name });
-      players.push(session);
+    for ( const session of players ) {
       console.log(`\njoined as ${session.userName}`);
       failed += report(await session.inWorld("player.mjs", "all"), only);
     }

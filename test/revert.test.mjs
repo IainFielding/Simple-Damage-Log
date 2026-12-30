@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { revertUpdate } from "../scripts/data/revert.mjs";
+import { alreadyApplied, revertUpdate } from "../scripts/data/revert.mjs";
 
 const KEY = k => `system.attributes.hp.${k}`;
 
@@ -64,5 +64,18 @@ describe("revertUpdate", () => {
       direction: "undo"
     });
     expect(update).toEqual({ [KEY("tempmax")]: 0, [KEY("value")]: 30 });
+  });
+});
+
+describe("alreadyApplied", () => {
+  const hp = { value: 30, temp: null, tempmax: null };
+
+  it("is true when every field already holds its value, null counting as 0", () => {
+    expect(alreadyApplied({ [KEY("value")]: 30, [KEY("temp")]: 0 }, hp)).toBe(true);
+  });
+
+  it("is false when any field would move, so a vetoed undo isn't taken for a no-op", () => {
+    expect(alreadyApplied({ [KEY("value")]: 30, [KEY("temp")]: 5 }, hp)).toBe(false);
+    expect(alreadyApplied({ [KEY("value")]: 28 }, hp)).toBe(false);
   });
 });

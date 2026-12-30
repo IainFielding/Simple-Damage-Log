@@ -8,20 +8,25 @@
  */
 
 import { spawn } from "node:child_process";
+import { connect } from "node:net";
 import { setTimeout as sleep } from "node:timers/promises";
-import { BASE_URL, DATA_PATH, FOUNDRY_ROOT, PORT, SERVER_TIMEOUT_MS } from "../config.mjs";
+import { DATA_PATH, FOUNDRY_ROOT, PORT, SERVER_TIMEOUT_MS } from "../config.mjs";
 
 /** Grace period between the port opening and the first client connection. See {@link launch}. */
 const SETTLE_MS = 3000;
 
-/** Whether something is already listening on our port — usually a crashed previous run. */
-export async function portInUse() {
-  try {
-    await fetch(BASE_URL, { signal: AbortSignal.timeout(2000) });
-    return true;
-  } catch {
-    return false;
-  }
+/**
+ * Whether something is listening on our port. A plain connection rather than a request: the install
+ * may serve https with its own certificate, which Node's `fetch` refuses.
+ */
+export function portInUse() {
+  return new Promise(resolve => {
+    const socket = connect({ port: PORT, host: "127.0.0.1", timeout: 1000 });
+    const done = answer => { socket.destroy(); resolve(answer); };
+    socket.once("connect", () => done(true));
+    socket.once("error", () => done(false));
+    socket.once("timeout", () => done(false));
+  });
 }
 
 /**
@@ -92,8 +97,8 @@ async function launch(worldId, { verbose = false } = {}) {
   let exited = null;
   child.on("exit", (code, signal) => { exited = { code, signal }; });
 
-  // Poll until the HTTP server answers. Foundry's own "listening" log line is localised and has
-  // moved between releases, so a real request is the more durable readiness signal.
+  // Poll until the server answers. Foundry's own "listening" log line is localised and has
+  // moved between releases, so a real connection is the more durable readiness signal.
   const deadline = Date.now() + SERVER_TIMEOUT_MS;
   while ( Date.now() < deadline ) {
     if ( exited ) {
