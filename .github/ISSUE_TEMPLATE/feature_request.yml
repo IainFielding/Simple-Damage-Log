@@ -1,0 +1,58 @@
+name: Feature request
+description: Suggest an improvement to the damage log.
+title: '[Feature]: '
+labels:
+  - enhancement
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Ideas are welcome. This module logs changes to hit points in the chat log, with undo.
+        Suggestions that fit within that are the easiest to say yes to.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What's the problem?
+      description: What are you trying to do that the module makes hard or impossible today?
+      placeholder: My table wants damage and healing totals at the end of a fight, and the log can't show them.
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would you like to happen?
+      description: Describe the feature or change.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Which part of the module?
+      options:
+        - What gets logged
+        - Undo or redo
+        - What players can see
+        - Module settings
+        - How entries look in chat
+        - The API or hooks
+        - Compatibility with another module
+        - Something else
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you've considered
+      description: Any workarounds you're using now, or other ways this could be solved.
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Confirmations
+      options:
+        - label: I searched the existing issues and this hasn't already been suggested.
+          required: true
