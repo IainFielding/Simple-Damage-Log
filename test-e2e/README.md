@@ -16,7 +16,8 @@ real dnd5e actors. The rules (diffs, damage or healing, who sees what, undo math
 - Whisper lists follow the settings. A hidden token's entry is GM-only. Reveal and Reset Visibility
   round-trip.
 - Rests, and hit dice spent in them, are logged unless Don't log rests is on. An update another
-  module vetoes leaves no entry. Two undos at once apply once.
+  module vetoes leaves no entry. Two undos at once apply once, and
+  an undo another module vetoes leaves the entry as it was.
 - Quiet entries never reach core's notify; an ordinary message still does.
 - A batched update of two actors gives each its own entry. The settings form greys out dependent
   settings and follows ticks live.
@@ -63,13 +64,26 @@ that image; it's there for someone to look at.
 
 | World | Modules | Status |
 | --- | --- | --- |
-| `damage-log-e2e` | the module only | 113 assertions, green (2026-10-03, Foundry 14.368, dnd5e 6.0.5) |
+| `damage-log-e2e` | the module only | 126 assertions, green (2026-12-30, Foundry 14.371, dnd5e 6.1.2) |
+| `damage-log-showcase` | the module only | the README's pictures; nothing asserts on it |
+
+## The README's pictures
+
+```sh
+node provision.mjs damage-log-showcase   # once
+node screenshots.mjs                     # every picture, into docs/screenshots/
+node screenshots.mjs --only=hero,undo    # some of them
+```
+
+It needs ImageMagick's `magick` and `ffmpeg` on the PATH, and a battle map: set `MAP` in `config.mjs`.
+The map is copied into the test world, never into this repository.
 
 ## Layout
 
 | File | Runs in | Does |
 | --- | --- | --- |
-| `run.mjs`, `provision.mjs`, `lib/` | Node | Starts Foundry, joins with Playwright, prints reports |
+| `run.mjs`, `provision.mjs`, `screenshots.mjs`, `lib/` | Node | Starts Foundry, joins with Playwright, prints reports |
 | `in-world/provision.mjs` | the page | Fixtures: the player, `[e2e] Hero`, `[e2e] Bystander`, `[e2e] Goblin`, and a scene with a seen and a hidden goblin token |
 | `in-world/harness.mjs` | GM page | Log, damage type, undo, menu, visibility, rest, quiet, forgery, API, settings, re-render and leak suites; the player set-up; the showcase |
+| `in-world/showcase.mjs` | GM and player pages | The fight in the README's pictures |
 | `in-world/player.mjs` | player page | What a player receives, sees and may undo |

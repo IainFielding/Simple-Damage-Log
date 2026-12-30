@@ -42,7 +42,23 @@ export const WORLDS = {
     description: "<p>Automated harness for the Simple Damage Log. Actors and scenes named "
       + "[e2e] are rebuilt every run.</p>",
     modules: [MODULE_ID]
+  },
+  // Only for screenshots.mjs, which fills it.
+  "damage-log-showcase": {
+    id: "damage-log-showcase",
+    title: "Damage Log Showcase",
+    description: "<p>README screenshots for the Simple Damage Log. Rebuilt by test-e2e/screenshots.mjs.</p>",
+    modules: [MODULE_ID]
   }
+};
+
+/**
+ * The battle map behind the README's hero picture, and the part of it to use as an ImageMagick crop.
+ * It is copied into the showcase world, never into this repository. 140 pixels to a square.
+ */
+export const MAP = {
+  file: "G:/Temp/czemaps/czepeku-maps/czepeku-143-dwarven-throne-hall/Maps/GL_DwarvenThroneHall_Original.jpg",
+  crop: "4060x2800+0+4200"
 };
 
 /** The Gamemaster Foundry auto-creates on a world with none. */
