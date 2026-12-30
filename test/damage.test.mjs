@@ -23,6 +23,13 @@ describe("summariseDamage", () => {
     expect(summary.threshold).toBe(false);
   });
 
+  it("reads modifiers matched on something other than the type, such as falling", () => {
+    const [part] = summariseDamage([
+      { type: "bludgeoning", value: 5, active: { multiplier: 0.5, special: { falling: { resistance: true } } } }
+    ]).parts;
+    expect(part.mods).toEqual(["resistance"]);
+  });
+
   it("notes a damage threshold", () => {
     const summary = summariseDamage([{ type: "fire", value: 0, active: { multiplier: 0, threshold: true } }]);
     expect(summary.threshold).toBe(true);
@@ -31,6 +38,18 @@ describe("summariseDamage", () => {
 
   it("knows untyped damage from a token bar edit", () => {
     expect(hasTypedParts(summariseDamage([{ value: 5, active: {} }]))).toBe(false);
+  });
+});
+
+describe("onCalculateDamage", () => {
+  it("logs values another module adjusts after this one has seen them", () => {
+    const actor = { uuid: "Actor.late" };
+    const options = {};
+    const damages = [{ type: "fire", value: 9, active: {} }];
+    onCalculateDamage(actor, damages, options);
+    damages[0].value = 3;
+    onPreApplyDamage(actor, 3, { "system.attributes.hp.value": 7 }, options);
+    expect(consume(actor, { value: 7 }).parts[0].value).toBe(3);
   });
 });
 
@@ -85,6 +104,21 @@ describe("readEntry", () => {
     expect(readEntry({ flags: { [MODULE_ID]: e } })).toBe(e);
     expect(readEntry({ flags: { other: {} } })).toBe(null);
     expect(readEntry(null)).toBe(null);
+  });
+
+  it("rejects changes that aren't in the shape this module writes", () => {
+    const withChanges = changes => ({ flags: { [MODULE_ID]: { schema: 1, kind: "damage", changes } } });
+    expect(readEntry(withChanges([null]))).toBe(null);
+    expect(readEntry(withChanges([{ id: "nope", diff: -1 }]))).toBe(null);
+    expect(readEntry(withChanges([{ id: "hp", diff: "-1" }]))).toBe(null);
+    expect(readEntry(withChanges("hp"))).toBe(null);
+  });
+
+  it("ignores damage parts that are malformed", () => {
+    const text = parts => flavorText({ kind: "damage", total: 3, changes: [{ id: "hp", diff: -3 }], damage: { parts } },
+      { showTypes: true, t: key => key, typeLabel: type => type });
+    expect(text("fire")).toBe("flavor.damage");
+    expect(text([null, {}])).toBe("flavor.damage");
   });
 });
 

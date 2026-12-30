@@ -22,8 +22,9 @@
 
 .chat-message.sdl-entry.sdl-healing { --sdl-accent: var(--sdl-healing); }
 
-/* Undone: dimmed and struck through, but the header stays readable. */
-.chat-message.sdl-entry.sdl-reverted { opacity: 0.6; }
+/* Undone: struck through, and its contents dimmed. Not the card itself, or a bright scene behind the
+   chat log would show through and make it unreadable. */
+.chat-message.sdl-entry.sdl-reverted > * { opacity: 0.6; }
 .chat-message.sdl-entry.sdl-reverted .flavor-text,
 .chat-message.sdl-entry.sdl-reverted .sdl-table td,
 .chat-message.sdl-entry.sdl-reverted .sdl-parts { text-decoration: line-through; }

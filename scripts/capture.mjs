@@ -7,7 +7,7 @@
  *   3. it calls `actor.update(updates)`, *without* `options`, so `preUpdateActor` can't see them
  *
  * `calculateDamage` also runs for the damage dialog's previews, so step 1 alone proves nothing. The
- * summary from step 1 is parked against the `options` object; step 2 promotes it to "pending" for
+ * damages from step 1 are parked against the `options` object; step 2 promotes them to "pending" for
  * the actor; step 3's `preUpdateActor` takes it only if it is fresh and the update's HP values are
  * the ones step 2 announced. Anything else means the context belongs to some other change, and
  * the entry is simply logged without types.
@@ -21,7 +21,7 @@ const PENDING_TTL_MS = 2000;
 
 const HP_KEYS = ["value", "temp", "tempmax"];
 
-/** options object → damage summary, from the most recent calculation that used it. */
+/** options object → dnd5e's damages array, from the most recent calculation that used it. */
 const calculated = new WeakMap();
 
 /** actor uuid → {damage, expected, at} */
@@ -46,9 +46,13 @@ export function heldCounts() {
   return { pending: pending.size, hitDice: hitDice.size };
 }
 
-/** Hooked at init: a calculation, possibly only a preview. */
+/**
+ * Hooked at init: a calculation, possibly only a preview. The array itself is kept and summarised only
+ * if the damage is applied: a damage card previews every target each time it renders, and a module
+ * listening after this one may still adjust the values.
+ */
 export function onCalculateDamage(_actor, damages, options) {
-  if ( options && (typeof options === "object") ) calculated.set(options, summariseDamage(damages));
+  if ( options && (typeof options === "object") ) calculated.set(options, damages);
 }
 
 /**
@@ -58,7 +62,7 @@ export function onCalculateDamage(_actor, damages, options) {
 export function onPreApplyDamage(actor, _amount, updates, options) {
   if ( !actor?.uuid ) return;
   // A token bar edit or a bare number comes through untyped; there is no breakdown to keep.
-  const calc = calculated.get(options);
+  const calc = summariseDamage(calculated.get(options));
   const summary = hasTypedParts(calc) ? calc : null;
   const source = sourceOf(options?.originatingMessage);
   prune(pending);

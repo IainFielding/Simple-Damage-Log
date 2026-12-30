@@ -184,6 +184,15 @@ async function logSuite(report) {
     Hooks.off("preUpdateActor", cap);
   }
 
+  // A caller that keeps one options object for several updates: Foundry leaves the draft on it.
+  const shared = {};
+  const sharedStart = entries().length;
+  await hero.update({ "system.attributes.hp.value": 14 }, shared);
+  await nthEntry(sharedStart + 1, "an entry for an update with reused options");
+  await hero.update({ "system.details.biography.value": "<p>reused options</p>" }, shared);
+  await sleep(400);
+  report.equal("reusing an update's options doesn't log its change twice", entries().length, sharedStart + 1);
+
   const before = entries().length;
   await hero.update({ name: HERO, "system.details.biography.value": "<p>e2e</p>" });
   await hero.update({ "system.attributes.hp.value": hp(hero).value });
@@ -220,16 +229,24 @@ async function damageTypeSuite(report) {
   const edit = await nthEntry(2, "an entry after a preview");
   report.check("a damage preview's types don't leak into the next edit", !api().entryFor(edit).damage);
 
+  // A resistance matched on a property of the damage rather than its type.
+  await goblin.update({ "system.traits.dr.value": ["fire", "falling"] });
+  const fallStart = entries().length;
+  await goblin.applyDamage([{ value: 6, type: "bludgeoning", properties: new Set(["falling"]) }]);
+  const fall = api().entryFor(await nthEntry(fallStart + 1, "an entry for falling damage"));
+  report.equal("resistance to falling damage is marked too", [fall.total, fall.damage?.parts[0]?.mods], [3, ["resistance"]]);
+  await goblin.update({ "system.traits.dr.value": ["fire"] });
+
   // Temp HP soaks first.
   const hero = game.actors.getName(HERO);
   await hero.update({ "system.attributes.hp.temp": 5 }, { [MODULE]: { messageId: "setup" } });
   await hero.applyDamage([{ value: 8, type: "bludgeoning" }]);
-  const soak = await nthEntry(3, "an entry for damage through temp HP");
+  const soak = await nthEntry(4, "an entry for damage through temp HP");
   report.equal("damage through temp HP records both", api().entryFor(soak).changes.map(c => [c.id, c.diff]), [["hp", -3], ["temp", -5]]);
   report.equal("…totalling 8", api().entryFor(soak).total, 8);
 
   await hero.applyDamage([{ value: 4, type: "healing" }]);
-  const heal = await nthEntry(4, "an entry for typed healing");
+  const heal = await nthEntry(5, "an entry for typed healing");
   report.equal("healing through applyDamage is healing", api().entryFor(heal).kind, "healing");
 }
 
@@ -259,6 +276,17 @@ async function undoSuite(report) {
   report.check("redo succeeds", await api().reapply(message));
   await waitFor(() => game.messages.get(message.id).getFlag(MODULE, "reverted") === false, "the entry to be marked redone");
   report.equal("redo takes the 8 off again", hp(hero).value, 20);
+
+  // Another module vetoing the undo: the HP didn't move, so the entry must not say it did.
+  const veto = Hooks.on("preUpdateActor", () => false);
+  try {
+    report.check("an undo another module vetoes reports failure", (await api().revert(message)) === false);
+  } finally {
+    Hooks.off("preUpdateActor", veto);
+  }
+  await sleep(300);
+  report.equal("…leaving the HP and the entry as they were",
+    [hp(hero).value, !!game.messages.get(message.id).getFlag(MODULE, "reverted")], [20, false]);
 
   // Clamping: full HP, then undo damage that would overheal.
   await hero.update({ "system.attributes.hp.value": MAX_HP });
@@ -470,6 +498,28 @@ async function forgerySuite(report) {
   report.check("…and it renders as a plain message, not an entry", !forgedRow.classList.contains("sdl-entry")
     && !forgedRow.querySelector(".sdl-table"));
 
+  // Entries that name something other than an actor, or whose changes are nonsense.
+  const [item] = await hero.createEmbeddedDocuments("Item", [{ name: "[e2e] Decoy", type: "loot" }]);
+  try {
+    const pack = game.packs.find(p => (p.metadata.type === "Actor") && p.index.size);
+    const good = [{ id: "hp", old: 30, new: 5, diff: -25 }];
+    const bad = [
+      ["an item", item.uuid, good],
+      ["a compendium index entry", pack?.index.contents[0].uuid, good],
+      ["malformed changes", hero.uuid, [null, { id: "nope", diff: "x" }]]
+    ];
+    for ( const [what, actorUuid, changes] of bad ) {
+      const fake = await ChatMessage.create({
+        author: player.id, content: "<p>forged</p>",
+        flags: { [MODULE]: { schema: 1, actorUuid, kind: "damage", total: 25, changes } }
+      });
+      const fakeRow = await waitFor(() => rowOf(fake), "the malformed message to render");
+      report.check(`a forged entry naming ${what} is a plain message`, !api().isEntry(fake) && !fakeRow.classList.contains("sdl-entry"));
+    }
+  } finally {
+    await item.delete();
+  }
+
   // The GM reveals it, as they might any message: it stays a plain message, with no flag written
   // and no Reset Visibility acting on the forger's data.
   await forged.update({ whisper: [], blind: false });
@@ -541,6 +591,17 @@ async function rerenderSuite(report) {
   await sleep(400);
   report.check("an entry on screen is re-rendered", !!rowOf(shown));
   report.check("one not in the log isn't pushed into it", !rowOf(unloaded));
+
+  // Several settings changed together, as the settings form does: one re-render, not one each.
+  let renders = 0;
+  const hookId = Hooks.on("renderChatMessageHTML", m => { if ( m.id === shown.id ) renders++; });
+  try {
+    await Promise.all([set("showDamageTypes", true), set("hideHealingInLimitedInfo", true), set("hideUnknownNames", true)]);
+    await sleep(600);
+    report.equal("changing three settings together re-renders an entry once", renders, 1);
+  } finally {
+    Hooks.off("renderChatMessageHTML", hookId);
+  }
 }
 
 /**

@@ -41,3 +41,17 @@ export function revertUpdate({ hp, changes, direction, clampMin = true, clampMax
   }
   return update;
 }
+
+/**
+ * Whether an update from {@link revertUpdate} would change nothing, because the HP already stored is
+ * what it sets. Foundry reports such an update the same way as one another module vetoed.
+ * @param {Record<string, number>} update
+ * @param {{value: number, temp: number, tempmax: number}} hp  The actor's *source* HP.
+ * @returns {boolean}
+ */
+export function alreadyApplied(update, hp) {
+  return TRACKED.every(({ key }) => {
+    const value = update[`system.attributes.hp.${key}`];
+    return (value === undefined) || (value === num(hp?.[key]));
+  });
+}

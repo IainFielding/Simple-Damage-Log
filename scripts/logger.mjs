@@ -35,6 +35,10 @@ export function onPreUpdateActor(actor, changes, options, userId) {
   if ( userId !== game.user.id ) return;
   if ( options?.[MODULE_ID] ) return; // our own undo / redo
 
+  // Foundry copies what hooks add to the options back onto the caller's object. A caller that reuses
+  // it for its next update would bring this actor's last draft along, and it would be posted again.
+  if ( options?.[DRAFT] ) delete options[DRAFT][actor.uuid];
+
   // The prepared values, not `_source`: dnd5e caps a stored HP above max to max when it prepares
   // the actor, so the prepared value is the one the sheet showed and the "Old" the user expects.
   const current = actor.system?.attributes?.hp;

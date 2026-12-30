@@ -66,20 +66,23 @@ export class Session {
    * @param {object} [options.viewport]  Client size. The default is the design width.
    * @param {number} [options.deviceScaleFactor]
    * @param {boolean} [options.canvas]   Leave Foundry's canvas on.
+   * @param {boolean} [options.gpu]      Draw with the real graphics card (Windows), for screenshots.
    * @returns {Promise<Session>}
    */
   static async open({
     user = GM_USER,
     viewport = { width: 1920, height: 1080 },
     deviceScaleFactor = 1,
-    canvas = false
+    canvas = false,
+    gpu = false
   } = {}) {
     const browser = await chromium.launch({
       headless: !HEADED,
       args: [
         // Foundry leans on WebGL; SwiftShader keeps it working headlessly. Kept even though the
         // canvas is disabled below, because HEADED runs and screenshots can turn it back on.
-        "--use-gl=swiftshader", "--enable-unsafe-swiftshader", "--mute-audio",
+        ...(gpu ? ["--use-angle=d3d11", "--ignore-gpu-blocklist"] : ["--use-gl=swiftshader", "--enable-unsafe-swiftshader"]),
+        "--mute-audio",
         // Headroom: a headless renderer's default heap is small, and a world with Ember active
         // loads a great deal of script.
         "--js-flags=--max-old-space-size=4096",
@@ -94,10 +97,7 @@ export class Session {
     const page = await context.newPage();
     const session = new Session(browser, context, page, user);
 
-    page.on("console", msg => session.consoleLog.push(`[${msg.type()}] ${msg.text()}`));
-    // Keep the stack: a bare message rarely identifies which package threw.
-    page.on("pageerror", err =>
-      session.consoleLog.push(`[pageerror] ${err.message}\n${err.stack ?? ""}`));
+    session.watch();
 
     // Foundry's render pipeline is promise-based, so a failing application render surfaces as an
     // *unhandled rejection* which never fires `pageerror` — the window just stays half-drawn.
@@ -140,6 +140,28 @@ export class Session {
         await page.waitForTimeout(5000);
       }
     }
+  }
+
+  /** Record the page's console, and give up on a stuck step quickly. */
+  watch() {
+    this.page.setDefaultTimeout(10_000);
+    this.page.on("console", msg => this.consoleLog.push(`[${msg.type()}] ${msg.text()}`));
+    // Keep the stack: a bare message rarely identifies which package threw.
+    this.page.on("pageerror", err =>
+      this.consoleLog.push(`[pageerror] ${err.message}\n${err.stack ?? ""}`));
+  }
+
+  /**
+   * The same user in a second tab of the same browser. Not a second login: the join form refuses a
+   * user who is already connected.
+   * @returns {Promise<Session>}
+   */
+  async secondTab() {
+    const tab = new Session(this.browser, this.context, await this.context.newPage(), this.userName);
+    tab.watch();
+    await tab.page.goto(`${BASE_URL}/game`, { waitUntil: "domcontentloaded" });
+    await tab.waitForReady();
+    return tab;
   }
 
   /**

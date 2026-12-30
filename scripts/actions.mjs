@@ -4,13 +4,17 @@
 
 import { MODULE_ID, SETTINGS, settingsSnapshot, t } from "./config.mjs";
 import { readEntry } from "./data/entry.mjs";
-import { revertUpdate } from "./data/revert.mjs";
+import { alreadyApplied, revertUpdate } from "./data/revert.mjs";
 import { canRevert, isTrustedAuthor, whisperFor } from "./data/visibility.mjs";
 
-/** Resolve an entry's actor; null if it has been deleted. */
+/**
+ * Resolve an entry's actor; null if it has been deleted. A forged entry's uuid can name anything, an
+ * item or a compendium's index entry included, so anything that isn't an actor is null as well.
+ */
 export function actorOf(entry) {
   try {
-    return fromUuidSync(entry.actorUuid) ?? null;
+    const doc = fromUuidSync(entry.actorUuid);
+    return doc?.documentName === "Actor" ? doc : null;
   } catch {
     return null;
   }
@@ -100,7 +104,8 @@ async function applyRevert(message, entry) {
     return false;
   }
   const actor = actorOf(entry);
-  if ( !actor ) {
+  const hp = actor?.system?.attributes?.hp;
+  if ( !hp ) {
     ui.notifications.error(t("error.actorMissing"));
     return false;
   }
@@ -111,7 +116,6 @@ async function applyRevert(message, entry) {
   }
 
   const settings = settingsSnapshot();
-  const hp = actor.system.attributes.hp;
   const update = revertUpdate({
     hp: { value: hp.value, temp: hp.temp, tempmax: hp.tempmax, max: hp.max },
     changes: entry.changes,
@@ -120,12 +124,14 @@ async function applyRevert(message, entry) {
     clampMax: settings[SETTINGS.clampToMax]
   });
   const reverted = !entry.reverted;
+  const noop = alreadyApplied(update, actor._source.system.attributes.hp);
   const result = await actor.update(update, { [MODULE_ID]: { messageId: message.id, reverted } });
 
-  // Clamping can make the update a no-op, and then no updateActor fires to mark the entry. Mark it
-  // here if this client may, so the menu still flips between Undo and Redo.
+  // No update happened, so no updateActor fires to mark the entry. If another module vetoed it, the HP
+  // never moved and the entry must stay as it was. If clamping left nothing to change, mark it here
+  // when this client may, so the menu still flips between Undo and Redo.
   if ( !result ) {
-    if ( !message.canUserModify(game.user, "update") ) return false;
+    if ( !noop || !message.canUserModify(game.user, "update") ) return false;
     await message.setFlag(MODULE_ID, "reverted", reverted);
     return true;
   }
